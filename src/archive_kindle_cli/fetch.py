@@ -3,7 +3,7 @@
 archive.today aggressively rate-limits and serves an anti-bot challenge
 (reCAPTCHA) to flagged IPs. This module keeps a persistent cookie jar,
 primes the session on the homepage, paces retries, detects the challenge,
-and optionally falls back to a headless browser.
+and optionally opens an interactive browser. Live pages use a separate HTTP fetch.
 """
 
 from __future__ import annotations
@@ -11,8 +11,10 @@ from __future__ import annotations
 import re
 import sys
 import time
+from dataclasses import dataclass
 from http.cookiejar import Cookie, MozillaCookieJar
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 import requests
@@ -37,7 +39,7 @@ MIRRORS = {
 
 _ID_RE = re.compile(
     r"^(?:(?:https?://)?(?:www\.)?(?:%s)/)?([A-Za-z0-9_-]+)(?:[?#].*)?$"
-    % "|".join(sorted(MIRRORS)),
+    % "|".join(map(re.escape, sorted(MIRRORS))),
     re.IGNORECASE,
 )
 
@@ -241,3 +243,44 @@ def fetch_snapshot(
         f"Wait a few minutes and retry, use --browser, or fetch once in a "
         f"regular browser to clear the block."
     )
+
+
+@dataclass(frozen=True)
+class FetchedPage:
+    html: str
+    base_url: str
+    is_snapshot: bool
+
+
+def fetch_direct(url: str, *, timeout: float) -> FetchedPage:
+    """Fetch the live HTML once and use the final URL to resolve resources."""
+    try:
+        with requests.get(url, headers=_HEADERS, timeout=timeout) as response:
+            response.raise_for_status()
+            media_type = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
+            if media_type and media_type not in {"text/html", "application/xhtml+xml"}:
+                raise FetchError(f"expected an HTML page, received {media_type}")
+            if "charset" not in response.headers.get("Content-Type", "").lower():
+                response.encoding = response.apparent_encoding
+            return FetchedPage(response.text, response.url, False)
+    except requests.RequestException as exc:
+        raise FetchError(f"could not fetch {url}: {exc}") from exc
+
+
+def fetch_page(target: str, cache_dir: Path, *, use_browser: bool = False) -> FetchedPage:
+    """Dispatch snapshot identifiers and absolute live HTTP(S) URLs."""
+    target = target.strip()
+    if _ID_RE.fullmatch(target):
+        url = normalize_url(target)
+        return FetchedPage(fetch_snapshot(url, cache_dir, use_browser=use_browser), url, True)
+
+    try:
+        parsed = urlsplit(target)
+        hostname = parsed.hostname
+    except ValueError as exc:
+        raise FetchError(f"invalid URL: {target!r}") from exc
+    if parsed.scheme not in {"http", "https"} or not hostname:
+        raise FetchError("expected an HTTP(S) URL or an archive.today snapshot id")
+    if use_browser:
+        raise FetchError("--browser is available only for archive.today snapshots")
+    return fetch_direct(target, timeout=60.0)

@@ -4,8 +4,8 @@ Handoff notes for any agent (or future me) continuing this project.
 
 ## What this is
 
-`archive-kindle` — a CLI that converts an archive.today (archive.is)
-snapshot URL into a Kindle-readable EPUB with images. CLI only: a browser
+`archive-kindle` — a CLI that converts a live HTML page or an archive.today
+snapshot into a Kindle-readable EPUB with images. CLI only: a browser
 extension was prototyped and dropped on user decision.
 
 ## Current state — complete and verified
@@ -16,15 +16,16 @@ extension was prototyped and dropped on user decision.
 - The Atlantic snapshot "The Ordinary Miracle of Existing" verified
   end-to-end (1.3 MB EPUB, in-article "Recommended Reading" /
   "About the Author" widgets stripped, TOC labels are heading text).
-- 82 hermetic tests, 93% coverage, GitHub Actions CI green.
-- All issues closed except #6 (arbitrary live URLs via modular fetch
-  backends), the open long-term item. `--send` (#8) is merged on main.
+- Issue #6 adds direct HTTP(S) fetching. The CLI follows redirects, preserves
+  live-page content that resembles an archive toolbar, and resolves relative
+  links and image URLs. The live path was smoke-tested with example.org.
+- The suite includes 86 tests and requires at least 75% coverage. `--send` (#8) is merged on main.
 
 ## Architecture
 
 | Module | Responsibility |
 | --- | --- |
-| `fetch.py` | archive.today session: cookie-primed requests, challenge detection (429/reCAPTCHA), retry/backoff, interactive `--browser` fallback, cookie persistence |
+| `fetch.py` | Direct live HTML fetch or archive.today session: cookie-primed requests, challenge detection (429/reCAPTCHA), retry/backoff, interactive `--browser` fallback, cookie persistence |
 | `extract.py` | DOM → `Article`: toolbar removal, junk/paywall stripping, content-root selection, image inventory (placeholders + base_url resolution), title/author/source |
 | `images.py` | download with sha1 dedupe, Pillow normalization (WebP/GIF/PNG→JPEG), logo filter, local-file fallback |
 | `epub_builder.py` | ebooklib EPUB3 + NCX: cover (image or generated), chapter XHTML, TOC from h2/h3, Kindle CSS, `dc:source` |

@@ -294,7 +294,7 @@ def _collect_images(root: Tag, images: list[ImageRef], base_url: str | None = No
         if not src or src.startswith("data:"):
             img.decompose()
             continue
-        if src.startswith("//"):
+        if src.startswith("//") and not base_url:
             src = "https:" + src
         elif base_url and not src.startswith(("http://", "https://")):
             src = urljoin(base_url, src)
@@ -304,9 +304,11 @@ def _collect_images(root: Tag, images: list[ImageRef], base_url: str | None = No
         img.attrs = {"src": placeholder, "alt": alt}
 
 
-def _resolve_title(soup: BeautifulSoup, root: Tag) -> str:
+def _resolve_title(soup: BeautifulSoup, root: Tag, *, strip_archive_suffix: bool) -> str:
     if soup.title and soup.title.get_text(strip=True):
-        title = _TITLE_SUFFIX_RE.sub("", soup.title.get_text(strip=True)).strip()
+        title = soup.title.get_text(strip=True)
+        if strip_archive_suffix:
+            title = _TITLE_SUFFIX_RE.sub("", title).strip()
         if title:
             return title
     h1 = root.find("h1")
@@ -347,10 +349,10 @@ def _resolve_language(soup: BeautifulSoup) -> str:
     return "en"
 
 
-def _resolve_source_url(soup: BeautifulSoup, hint: str | None) -> str | None:
+def _resolve_source_url(soup: BeautifulSoup, hint: str | None, is_snapshot: bool) -> str | None:
     # On archive.today snapshots the toolbar's "Saved from" box carries the
     # original URL; canonical/meta tags are rewritten to the archive itself.
-    header = soup.select_one("#HEADER")
+    header = soup.select_one("#HEADER") if is_snapshot else None
     if header is not None:
         for inp in header.find_all("input"):
             value = (inp.attrs or {}).get("value") or ""
@@ -394,7 +396,8 @@ def _paragraphs_from_text(text: str) -> str:
 
 
 def extract_article(
-    html: str, *, source_url: str | None = None, base_url: str | None = None
+    html: str, *, source_url: str | None = None, base_url: str | None = None,
+    is_snapshot: bool | None = None,
 ) -> Article:
     soup = BeautifulSoup(html, "lxml")
     # The lxml parser can emit tags with attrs=None; normalize so .get() works.
@@ -404,11 +407,20 @@ def extract_article(
 
     # Resolve metadata and capture JSON-LD BEFORE junk removal: the toolbar
     # carries the original URL, and script tags (JSON-LD) get stripped.
-    canonical = _resolve_source_url(soup, source_url)
+    live_page = is_snapshot is False
+    if live_page:
+        base = soup.find("base", href=True)
+        if base:
+            base_url = urljoin(base_url, base["href"])
+    if is_snapshot is None:
+        is_snapshot = _is_archive_snapshot(soup)
+    canonical = _resolve_source_url(soup, source_url, is_snapshot)
+    if live_page and canonical:
+        canonical = urljoin(base_url, canonical)
     author = _resolve_author(soup)
     jsonld_body = _jsonld_article_body(soup)
 
-    if _is_archive_snapshot(soup):
+    if is_snapshot:
         _remove_archive_chrome(soup)
     _remove_junk(soup)
 
@@ -416,7 +428,7 @@ def extract_article(
     images: list[ImageRef] = []
     _collect_images(root, images, base_url)
 
-    title = _resolve_title(soup, root)
+    title = _resolve_title(soup, root, strip_archive_suffix=not live_page)
     language = _resolve_language(soup)
 
     text_len = len(root.get_text(" ", strip=True))
@@ -434,6 +446,8 @@ def extract_article(
             href = (a.attrs or {}).get("href") or ""
             if href.startswith("javascript:") or href.strip() == "":
                 a.unwrap()
+            elif live_page and not href.startswith("#"):
+                a["href"] = urljoin(base_url, href)
         for el in root.find_all(True):
             if "style" in (el.attrs or {}):
                 del el.attrs["style"]

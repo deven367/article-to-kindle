@@ -1,6 +1,6 @@
 # archive-kindle-cli
 
-CLI that converts [archive.today](https://archive.ph/) (archive.is) snapshots
+CLI that converts live HTML pages and [archive.today](https://archive.ph/) snapshots
 into Kindle-ready EPUBs with images.
 
 Works around archive.today's aggressive anti-bot throttling: persistent
@@ -19,13 +19,16 @@ uv run playwright install chromium
 ## Usage
 
 ```bash
+archive-kindle convert https://example.org/article
 archive-kindle convert https://archive.is/Pxjvq
 archive-kindle convert Pxjvq -o manmohan.epub
 archive-kindle convert https://archive.ph/AbCdE --browser --verbose
 archive-kindle convert https://archive.ph/Pxjvq --send   # email the EPUB to your Kindle
 ```
 
-With `--browser` a **visible** Chromium window opens (persistent profile). If
+Live URLs use the HTML returned by the site and follow redirects. Pages that require JavaScript rendering may yield little readable text.
+
+For snapshots, with `--browser` a **visible** Chromium window opens (persistent profile). If
 archive.today shows its CAPTCHA, solve it in that window — the CLI waits (3
 min default) and continues automatically once the snapshot loads. The solved
 cookies are saved to the session cache, so later runs (including plain

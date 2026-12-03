@@ -6,7 +6,7 @@ from typer.testing import CliRunner
 
 from archive_kindle_cli import __version__
 from archive_kindle_cli.cli import app
-from archive_kindle_cli.fetch import CaptchaBlocked, FetchError
+from archive_kindle_cli.fetch import CaptchaBlocked
 
 runner = CliRunner()
 
@@ -53,7 +53,7 @@ def test_convert_file_mode(tmp_path, article_html):
 
 
 def test_convert_fetch_success(monkeypatch, tmp_path, article_html):
-    monkeypatch.setattr("archive_kindle_cli.cli.fetch_snapshot", lambda *a, **k: article_html)
+    monkeypatch.setattr("archive_kindle_cli.fetch.fetch_snapshot", lambda *a, **k: article_html)
     out = tmp_path / "out.epub"
     result = runner.invoke(
         app,
@@ -68,7 +68,7 @@ def test_convert_captcha_exit_2(monkeypatch):
     def blocked(*a, **k):
         raise CaptchaBlocked("challenge")
 
-    monkeypatch.setattr("archive_kindle_cli.cli.fetch_snapshot", blocked)
+    monkeypatch.setattr("archive_kindle_cli.fetch.fetch_snapshot", blocked)
     result = runner.invoke(
         app, ["convert", "https://archive.ph/Pxjvq", "--cache-dir", "/tmp/x"]
     )
@@ -76,21 +76,15 @@ def test_convert_captcha_exit_2(monkeypatch):
     assert "challenge" in result.output
 
 
-def test_convert_bad_url_exit_1(monkeypatch):
-    def bad(*a, **k):
-        raise FetchError("not an archive.today snapshot URL")
-
-    monkeypatch.setattr("archive_kindle_cli.cli.fetch_snapshot", bad)
-    result = runner.invoke(
-        app, ["convert", "https://example.com/x", "--cache-dir", "/tmp/x"]
-    )
+def test_convert_bad_url_exit_1():
+    result = runner.invoke(app, ["convert", "file:///some/file"])
     assert result.exit_code == 1
     assert "error" in result.output.lower()
 
 
 def test_convert_no_content_exit_1(monkeypatch):
     monkeypatch.setattr(
-        "archive_kindle_cli.cli.fetch_snapshot",
+        "archive_kindle_cli.fetch.fetch_snapshot",
         lambda *a, **k: "<html><body></body></html>",
     )
     result = runner.invoke(
@@ -177,7 +171,7 @@ def test_convert_send_missing_env_fails_before_fetch(monkeypatch, tmp_path):
     def boom(*a, **k):
         raise AssertionError("fetch must not run when send env is missing")
 
-    monkeypatch.setattr("archive_kindle_cli.cli.fetch_snapshot", boom)
+    monkeypatch.setattr("archive_kindle_cli.fetch.fetch_snapshot", boom)
     result = runner.invoke(
         app,
         ["convert", "--send", "https://archive.ph/Pxjvq", "--cache-dir", "/tmp/x"],

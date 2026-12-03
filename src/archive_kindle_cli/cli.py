@@ -9,12 +9,12 @@ from typing import Annotated, Optional
 import typer
 
 from . import __version__
-from .fetch import CaptchaBlocked, FetchError, fetch_snapshot, normalize_url
+from .fetch import CaptchaBlocked, FetchError, fetch_page
 from .pipeline import NoContentError, convert_html
 from .send import SendError, check_send_env, send_epub
 
 app = typer.Typer(
-    help="Convert archive.today snapshots into Kindle-ready EPUBs.",
+    help="Convert live HTML pages and archive.today snapshots into Kindle-ready EPUBs.",
     no_args_is_help=True,
 )
 
@@ -27,7 +27,7 @@ def eprint(message: str) -> None:
 def convert(
     url: Annotated[
         str,
-        typer.Argument(help="archive.today snapshot URL or id (e.g. https://archive.ph/Pxjvq or Pxjvq)"),
+        typer.Argument(help="Live HTTP(S) URL, archive.today snapshot URL, or snapshot id"),
     ],
     output: Annotated[
         Optional[Path],
@@ -43,7 +43,7 @@ def convert(
     ] = False,
     browser: Annotated[
         bool,
-        typer.Option("--browser", help="fetch via headless Chromium (needs the [browser] extra)"),
+        typer.Option("--browser", help="open Chromium for an archive.today snapshot (needs the [browser] extra)"),
     ] = False,
     file: Annotated[
         Optional[Path],
@@ -77,6 +77,7 @@ def convert(
             raise typer.Exit(1) from exc
 
     try:
+        is_snapshot = None
         if file is not None:
             eprint(f"reading {file}")
             html = file.read_text(encoding="utf-8", errors="replace")
@@ -84,17 +85,18 @@ def convert(
             base_url = source_url
         else:
             eprint(f"fetching {url}")
-            html = fetch_snapshot(
-                url, cache_dir, use_browser=browser, timeout=60.0
-            )
-            source_url = None
-            base_url = normalize_url(url)
+            page = fetch_page(url, cache_dir, use_browser=browser)
+            is_snapshot = page.is_snapshot
+            html = page.html
+            base_url = page.base_url
+            source_url = None if page.is_snapshot else base_url
 
         eprint("extracting content")
         out_path = convert_html(
             html,
             source_url=source_url,
             base_url=base_url,
+            is_snapshot=is_snapshot,
             out_path=output,
             cache_dir=cache_dir,
             title=title,
