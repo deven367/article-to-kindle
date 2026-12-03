@@ -253,3 +253,61 @@ def test_browser_fetch_missing_playwright(monkeypatch, cache_dir):
     monkeypatch.setattr("builtins.__import__", no_playwright)
     with pytest.raises(F.FetchError, match="playwright"):
         F.fetch_snapshot("Pxjvq", cache_dir, use_browser=True)
+
+
+def test_convert_redirected_live_page(mock_archive, tmp_path, monkeypatch):
+    from zipfile import ZipFile
+
+    from typer.testing import CliRunner
+
+    from archive_kindle_cli.cli import app
+
+    def live(self):
+        if self.path == "/start":
+            self.send_response(302)
+            self.send_header("Location", "/world/story")
+            self.end_headers()
+            return
+        assert self.path == "/world/story"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(
+            b'<title>News</title><div id="HEADER"><p>One more step</p>'
+            b'<input value="https://wrong.example/"><a href="next">Next</a></div>'
+        )
+
+    monkeypatch.setattr(_Handler, "do_GET", live)
+    origin = f"http://127.0.0.1:{mock_archive.server_port}"
+    output = tmp_path / "news.epub"
+    result = CliRunner().invoke(app, ["convert", origin + "/start", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    with ZipFile(output) as book:
+        pages = b"".join(book.read(n) for n in book.namelist() if n.endswith(".xhtml"))
+        assert b"One more step" in pages
+        assert (origin + "/world/next").encode() in pages
+        metadata = book.read(next(n for n in book.namelist() if n.endswith(".opf")))
+        assert (origin + "/world/story").encode() in metadata
+
+
+def test_live_http_error(mock_archive, cache_dir):
+    url = f"http://127.0.0.1:{mock_archive.server_port}/missing"
+    with pytest.raises(F.FetchError, match="404"):
+        F.fetch_page(url, cache_dir)
+
+
+def test_browser_option_for_live_url(cache_dir):
+    with pytest.raises(F.FetchError, match="--browser"):
+        F.fetch_page("https://example.com/story", cache_dir, use_browser=True)
+
+
+def test_live_binary_response(mock_archive, cache_dir, monkeypatch):
+    def binary(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/pdf")
+        self.end_headers()
+
+    monkeypatch.setattr(_Handler, "do_GET", binary)
+    url = f"http://127.0.0.1:{mock_archive.server_port}/paper"
+    with pytest.raises(F.FetchError, match="application/pdf"):
+        F.fetch_page(url, cache_dir)
