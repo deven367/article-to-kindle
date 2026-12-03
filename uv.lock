@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 
 [[package]]
@@ -12,8 +12,8 @@ wheels = [
 ]
 
 [[package]]
-name = "archive-kindle-cli"
-version = "0.1.0"
+name = "article-to-kindle"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },

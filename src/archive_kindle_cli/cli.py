@@ -1,4 +1,4 @@
-"""archive-kindle: convert an archive.today snapshot into a Kindle EPUB."""
+"""article-to-kindle: convert live pages and archive.today snapshots into Kindle EPUBs."""
 
 from __future__ import annotations
 

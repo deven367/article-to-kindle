@@ -4,7 +4,7 @@ Handoff notes for any agent (or future me) continuing this project.
 
 ## What this is
 
-`archive-kindle` — a CLI that converts a live HTML page or an archive.today
+`article-to-kindle` — a CLI that converts a live HTML page or an archive.today
 snapshot into a Kindle-readable EPUB with images. CLI only: a browser
 extension was prototyped and dropped on user decision.
 
@@ -125,4 +125,4 @@ suite on push/PR (`.github/workflows/ci.yml`, `uv.lock` committed).
 
 - uv venv, Python 3.13.9. Deps: requests, beautifulsoup4, lxml, ebooklib,
   pillow, typer (+ optional playwright for `--browser`).
-- CLI entry: `archive-kindle` (venv bin). Exit codes: 0 ok, 1 error, 2 captcha.
+- CLI entry: `article-to-kindle` (venv bin). Exit codes: 0 ok, 1 error, 2 captcha.
