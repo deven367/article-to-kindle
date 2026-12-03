@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from archive_kindle_cli.extract import extract_article
+from article_to_kindle.extract import extract_article
 
 
 def test_plain_article(article_html):

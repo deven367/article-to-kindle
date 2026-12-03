@@ -24,16 +24,16 @@ dev = ["pytest>=8.0", "pytest-cov>=5.0"]
 Repository = "https://github.com/deven367/article-to-kindle"
 
 [project.scripts]
-article-to-kindle = "archive_kindle_cli.cli:app"
-archive-kindle = "archive_kindle_cli.cli:app"
+article-to-kindle = "article_to_kindle.cli:app"
+archive-kindle = "article_to_kindle.cli:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=archive_kindle_cli --cov-report=term-missing --cov-fail-under=75"
+addopts = "--cov=article_to_kindle --cov-report=term-missing --cov-fail-under=75"
 
 [build-system]
 requires = ["uv_build>=0.9.8,<0.10.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "archive_kindle_cli"
+module-name = ["article_to_kindle", "archive_kindle_cli"]

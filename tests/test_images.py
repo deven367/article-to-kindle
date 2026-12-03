@@ -6,8 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PIL import Image
 
-from archive_kindle_cli.extract import ImageRef
-from archive_kindle_cli.images import ImageFetchError, download_images, _normalize
+from article_to_kindle.extract import ImageRef
+from article_to_kindle.images import ImageFetchError, download_images, _normalize
 
 
 def _png_bytes(size=(40, 30), mode="RGB", fmt="PNG") -> bytes:

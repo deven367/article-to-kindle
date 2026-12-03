@@ -44,7 +44,7 @@ Options:
 | `--no-images` | skip image download |
 | `--browser` | open a visible Chromium to solve the CAPTCHA interactively (needs `[browser]` extra) |
 | `--file PATH` | build from a local HTML file instead of fetching (dev/testing aid; supports browser-saved pages) |
-| `--cache-dir PATH` | session cookie cache (default `~/.cache/archive-kindle`) |
+| `--cache-dir PATH` | session cookie cache (default `~/.cache/article-to-kindle` on new installs) |
 | `--max-images N` | cap downloads (default 150) |
 | `--verbose` | per-image progress on stderr |
 | `--send` | email the built EPUB to your Kindle via Send to Kindle (opt-in; needs SMTP env vars below) |
