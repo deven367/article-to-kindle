@@ -94,7 +94,7 @@ profile only when the generic path demonstrably fails for it.
 ## `--browser` semantics
 
 `--browser` opens a **headed** Chromium with a persistent profile
-(`~/.cache/archive-kindle/browser-profile`). Solve the CAPTCHA in that window;
+(`~/.cache/article-to-kindle/browser-profile`). Solve the CAPTCHA in that window;
 the CLI waits (3 min default) for `#CONTENT` to hold substantial text, then
 copies the solved cookies into the requests jar so plain fetches work after.
 

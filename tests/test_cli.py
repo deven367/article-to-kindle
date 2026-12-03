@@ -4,9 +4,9 @@ import zipfile
 
 from typer.testing import CliRunner
 
-from archive_kindle_cli import __version__
-from archive_kindle_cli.cli import app
-from archive_kindle_cli.fetch import CaptchaBlocked
+from article_to_kindle import __version__
+from article_to_kindle.cli import app
+from article_to_kindle.fetch import CaptchaBlocked
 
 runner = CliRunner()
 
@@ -22,7 +22,7 @@ def test_module_main_entry():
     import sys
 
     result = subprocess.run(
-        [sys.executable, "-m", "archive_kindle_cli", "version"],
+        [sys.executable, "-m", "article_to_kindle", "version"],
         capture_output=True,
         text=True,
     )
@@ -53,7 +53,7 @@ def test_convert_file_mode(tmp_path, article_html):
 
 
 def test_convert_fetch_success(monkeypatch, tmp_path, article_html):
-    monkeypatch.setattr("archive_kindle_cli.fetch.fetch_snapshot", lambda *a, **k: article_html)
+    monkeypatch.setattr("article_to_kindle.fetch.fetch_snapshot", lambda *a, **k: article_html)
     out = tmp_path / "out.epub"
     result = runner.invoke(
         app,
@@ -68,7 +68,7 @@ def test_convert_captcha_exit_2(monkeypatch):
     def blocked(*a, **k):
         raise CaptchaBlocked("challenge")
 
-    monkeypatch.setattr("archive_kindle_cli.fetch.fetch_snapshot", blocked)
+    monkeypatch.setattr("article_to_kindle.fetch.fetch_snapshot", blocked)
     result = runner.invoke(
         app, ["convert", "https://archive.ph/Pxjvq", "--cache-dir", "/tmp/x"]
     )
@@ -84,7 +84,7 @@ def test_convert_bad_url_exit_1():
 
 def test_convert_no_content_exit_1(monkeypatch):
     monkeypatch.setattr(
-        "archive_kindle_cli.fetch.fetch_snapshot",
+        "article_to_kindle.fetch.fetch_snapshot",
         lambda *a, **k: "<html><body></body></html>",
     )
     result = runner.invoke(
@@ -110,7 +110,7 @@ def test_convert_send_success(monkeypatch, tmp_path, article_html):
         sent.append(path)
         return "deven367@kindle.com"
 
-    monkeypatch.setattr("archive_kindle_cli.cli.send_epub", fake_send)
+    monkeypatch.setattr("article_to_kindle.cli.send_epub", fake_send)
     monkeypatch.setenv("AK_SMTP_USER", "me@gmail.com")
     monkeypatch.setenv("AK_SMTP_PASSWORD", "app-pass")
     monkeypatch.setenv("AK_KINDLE_EMAIL", "deven367@kindle.com")
@@ -132,7 +132,7 @@ def test_convert_send_success(monkeypatch, tmp_path, article_html):
 
 
 def test_convert_send_failure_keeps_epub(monkeypatch, tmp_path, article_html):
-    from archive_kindle_cli.send import SendError
+    from article_to_kindle.send import SendError
 
     src = tmp_path / "page.html"
     src.write_text(article_html)
@@ -141,7 +141,7 @@ def test_convert_send_failure_keeps_epub(monkeypatch, tmp_path, article_html):
     def fail_send(path, **kwargs):
         raise SendError("SMTP send failed: connection refused")
 
-    monkeypatch.setattr("archive_kindle_cli.cli.send_epub", fail_send)
+    monkeypatch.setattr("article_to_kindle.cli.send_epub", fail_send)
     monkeypatch.setenv("AK_SMTP_USER", "me@gmail.com")
     monkeypatch.setenv("AK_SMTP_PASSWORD", "app-pass")
     monkeypatch.setenv("AK_KINDLE_EMAIL", "deven367@kindle.com")
@@ -171,7 +171,7 @@ def test_convert_send_missing_env_fails_before_fetch(monkeypatch, tmp_path):
     def boom(*a, **k):
         raise AssertionError("fetch must not run when send env is missing")
 
-    monkeypatch.setattr("archive_kindle_cli.fetch.fetch_snapshot", boom)
+    monkeypatch.setattr("article_to_kindle.fetch.fetch_snapshot", boom)
     result = runner.invoke(
         app,
         ["convert", "--send", "https://archive.ph/Pxjvq", "--cache-dir", "/tmp/x"],
@@ -198,7 +198,7 @@ def test_convert_send_config_from_env_file(monkeypatch, tmp_path, article_html):
         sent.append(path)
         return "deven367@kindle.com"
 
-    monkeypatch.setattr("archive_kindle_cli.cli.send_epub", fake_send)
+    monkeypatch.setattr("article_to_kindle.cli.send_epub", fake_send)
     result = runner.invoke(
         app,
         [

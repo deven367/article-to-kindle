@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-from archive_kindle_cli import fetch as F
+from article_to_kindle import fetch as F
 
 SNAPSHOT_BODY = "<html><head><title>Mock</title></head><body><h1>Hi</h1></body></html>"
 
@@ -214,7 +214,7 @@ def test_browser_fetch_still_challenge_raises(monkeypatch, cache_dir):
         def sleep(_seconds):
             return None
 
-    monkeypatch.setattr("archive_kindle_cli.fetch.time", FakeTime)
+    monkeypatch.setattr("article_to_kindle.fetch.time", FakeTime)
     with pytest.raises(F.CaptchaBlocked):
         F.fetch_snapshot("Pxjvq", cache_dir, use_browser=True)
 
@@ -235,7 +235,7 @@ def test_browser_fetch_non_snapshot_raises(monkeypatch, cache_dir):
         def sleep(_seconds):
             return None
 
-    monkeypatch.setattr("archive_kindle_cli.fetch.time", FakeTime)
+    monkeypatch.setattr("article_to_kindle.fetch.time", FakeTime)
     with pytest.raises(F.CaptchaBlocked):
         F.fetch_snapshot("Pxjvq", cache_dir, use_browser=True)
 
@@ -260,7 +260,7 @@ def test_convert_redirected_live_page(mock_archive, tmp_path, monkeypatch):
 
     from typer.testing import CliRunner
 
-    from archive_kindle_cli.cli import app
+    from article_to_kindle.cli import app
 
     def live(self):
         if self.path == "/start":

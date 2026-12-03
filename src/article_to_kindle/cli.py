@@ -19,6 +19,13 @@ app = typer.Typer(
 )
 
 
+def default_cache_dir() -> Path:
+    cache = Path.home() / ".cache"
+    current = cache / "article-to-kindle"
+    legacy = cache / "archive-kindle"
+    return legacy if legacy.is_dir() and not current.exists() else current
+
+
 def eprint(message: str) -> None:
     print(message, file=sys.stderr)
 
@@ -52,7 +59,7 @@ def convert(
     cache_dir: Annotated[
         Path,
         typer.Option("--cache-dir", help="session cache directory"),
-    ] = Path("~/.cache/archive-kindle").expanduser(),
+    ] = default_cache_dir(),
     max_images: Annotated[
         int,
         typer.Option("--max-images", help="maximum images to download"),

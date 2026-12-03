@@ -6,14 +6,14 @@ import zipfile
 from lxml import etree
 from PIL import Image
 
-from archive_kindle_cli.epub_builder import (
+from article_to_kindle.epub_builder import (
     build_epub,
     _slugify,
     _toc_from_body,
     _xhtml,
 )
-from archive_kindle_cli.extract import Article
-from archive_kindle_cli.images import ImageAsset
+from article_to_kindle.extract import Article
+from article_to_kindle.images import ImageAsset
 
 
 def _jpeg_asset(filename="images/img_0000.jpg", size=(800, 560)) -> ImageAsset:

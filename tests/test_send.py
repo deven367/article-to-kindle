@@ -5,8 +5,8 @@ import smtplib
 
 import pytest
 
-from archive_kindle_cli import send
-from archive_kindle_cli.send import SendError, send_epub
+from article_to_kindle import send
+from article_to_kindle.send import SendError, send_epub
 
 
 class FakeSMTP:

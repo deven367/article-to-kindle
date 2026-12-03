@@ -5,7 +5,7 @@ import zipfile
 
 from lxml import etree
 
-from archive_kindle_cli.pipeline import NoContentError, convert_html
+from article_to_kindle.pipeline import NoContentError, convert_html
 
 
 def test_convert_real_snapshot_end_to_end(
