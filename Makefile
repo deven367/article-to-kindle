@@ -1,4 +1,4 @@
-# archive-kindle-cli development targets (uv-based)
+# article-to-kindle development targets (uv-based)
 .PHONY: env sync test
 
 ## env — create the virtualenv and install the package with dev extras

@@ -160,7 +160,7 @@ def _fetch_browser(target: str, cache_dir: Path, timeout: float, wait: float) ->
         from playwright.sync_api import sync_playwright
     except ImportError as exc:  # pragma: no cover - env-dependent
         raise FetchError(
-            "playwright is not installed; run `uv pip install 'archive-kindle-cli[browser]'`"
+            "playwright is not installed; run `uv pip install 'article-to-kindle[browser]'`"
         ) from exc
 
     profile = cache_dir / "browser-profile"

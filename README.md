@@ -1,4 +1,4 @@
-# archive-kindle-cli
+# article-to-kindle
 
 CLI that converts live HTML pages and [archive.today](https://archive.ph/) snapshots
 into Kindle-ready EPUBs with images.
@@ -10,20 +10,21 @@ interactive Chromium fallback.
 ## Install
 
 ```bash
-uv pip install -e .
-# optional: headless-browser fetching (playwright + chromium)
-uv pip install '.[browser]'
-uv run playwright install chromium
+uv tool install article-to-kindle
+
+# Optional interactive browser for archive.today snapshots
+uv tool install 'article-to-kindle[browser]'
+uvx --from 'article-to-kindle[browser]' playwright install chromium
 ```
 
 ## Usage
 
 ```bash
-archive-kindle convert https://example.org/article
-archive-kindle convert https://archive.is/Pxjvq
-archive-kindle convert Pxjvq -o manmohan.epub
-archive-kindle convert https://archive.ph/AbCdE --browser --verbose
-archive-kindle convert https://archive.ph/Pxjvq --send   # email the EPUB to your Kindle
+article-to-kindle convert https://example.org/article
+article-to-kindle convert https://archive.is/Pxjvq
+article-to-kindle convert Pxjvq -o manmohan.epub
+article-to-kindle convert https://archive.ph/AbCdE --browser --verbose
+article-to-kindle convert https://archive.ph/Pxjvq --send   # email the EPUB to your Kindle
 ```
 
 Live URLs use the HTML returned by the site and follow redirects. Pages that require JavaScript rendering may yield little readable text.
