@@ -125,5 +125,3 @@ CI runs the same suite on GitHub Actions (`.github/workflows/ci.yml`).
 3. **images** — downloads with content dedupe, converts WebP/GIF/PNG to
    Kindle-friendly JPEG/PNG, drops logos/tiny images.
 4. **epub** — ebooklib EPUB3: cover, chapter, TOC from h2/h3, NCX + nav.
-
-See `PROGRESS.md` for verified archive.today behavior and current status.
