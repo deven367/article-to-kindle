@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>article-to-kindle: web pages and archive.today snapshots as Kindle EPUBs</title>
+<meta name="description" content="A small CLI that turns live HTML pages and archive.today snapshots into Kindle-ready EPUB 3 files with images, a cover, and a table of contents.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://stilltrying.io/article-to-kindle/">
+<meta property="og:title" content="article-to-kindle">
+<meta property="og:description" content="Turn live web pages and archive.today snapshots into clean Kindle EPUBs.">
+<meta property="og:url" content="https://stilltrying.io/article-to-kindle/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='4' fill='%231a1916'/%3E%3Crect x='8' y='5' width='16' height='19' rx='1' fill='%23f7f5ef'/%3E%3Cpath d='M11 10h10M11 14h10M11 18h6' stroke='%239e4725' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f7f5ef; --card: #fffdf8; --ink: #1a1916; --muted: #57534a;
+    --line: #ddd8cc; --accent: #9e4725; --accent-ink: #fffdf8; --code-bg: #efece3;
+    --screen: #f2efe6; --noise: #d9cfc0; --device: #1a1916;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141413; --card: #1d1c19; --ink: #efece4; --muted: #a8a296;
+      --line: #34322d; --accent: #e3926b; --accent-ink: #141413; --code-bg: #25231f;
+      --screen: #26241f; --noise: #3d3a33; --device: #3a3832;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.65 var(--sans); }
+  a { color: var(--accent); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; margin: 0; }
+  code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); padding: .1em .35em; border-radius: 4px; overflow-wrap: break-word; }
+  .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.25rem; }
+  .skip { position: absolute; left: 1rem; top: -4rem; background: var(--ink); color: var(--paper); padding: .5rem .9rem; border-radius: 6px; z-index: 10; }
+  .skip:focus { top: 1rem; }
+
+  /* Top bar */
+  header.top { border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; flex-wrap: wrap; }
+  .brand { display: inline-flex; align-items: center; gap: .55rem; color: var(--ink); text-decoration: none; font: 600 1rem var(--mono); }
+  .brand svg { width: 1.5rem; height: 1.5rem; flex: none; }
+  nav ul { display: flex; gap: .25rem 1.1rem; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; align-items: center; font-size: .95rem; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--ink); }
+  nav a.pill { color: var(--ink); border: 1px solid var(--line); padding: .25rem .8rem; border-radius: 999px; background: var(--card); }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 3rem; align-items: center; padding-block: 4.5rem 3.5rem; }
+  .hero > div { min-width: 0; }
+  .eyebrow { font: 600 .78rem/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 0 0 1rem; }
+  .hero h1 { font-size: clamp(2.2rem, 5.2vw, 3.6rem); margin-bottom: 1.1rem; }
+  .hero h1 em { font-style: italic; color: var(--accent); }
+  .lede { font-size: 1.15rem; color: var(--muted); max-width: 34rem; margin: 0 0 1.75rem; }
+  .ctas { display: flex; gap: .75rem 1.25rem; flex-wrap: wrap; align-items: center; margin-top: 1.25rem; font-size: .95rem; }
+  .btn { display: inline-block; background: var(--ink); color: var(--paper); text-decoration: none; padding: .6rem 1.1rem; border-radius: 8px; font-weight: 600; }
+  .btn:hover { opacity: .9; }
+  .hero-art svg { width: 100%; height: auto; display: block; }
+
+  /* Command blocks */
+  .cmd { position: relative; display: flex; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 0 0 .75rem; }
+  .cmd pre { margin: 0; padding: .85rem 1rem; overflow-x: auto; flex: 1; min-width: 0; font: .9rem/1.6 var(--mono); }
+  .cmd code { background: none; padding: 0; font-size: inherit; border-radius: 0; }
+  .cmd pre .p { color: var(--muted); user-select: none; }
+  .cmd pre .c { color: var(--muted); }
+  .copy { flex: none; margin: .5rem .5rem 0 0; font: 600 .78rem var(--sans); color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: .3rem .6rem; cursor: pointer; }
+  .copy:hover { color: var(--ink); border-color: var(--muted); }
+  .copy[hidden], .tabs [role="tablist"][hidden] { display: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Sections */
+  section.block { padding: 3.5rem 0; border-top: 1px solid var(--line); }
+  .block > .wrap > h2 { font-size: clamp(1.7rem, 3.4vw, 2.3rem); margin-bottom: .5rem; }
+  .sub { color: var(--muted); margin: 0 0 2rem; max-width: 40rem; }
+
+  /* Tabs (progressive enhancement: without JS every panel is shown) */
+  .tabs [role="tablist"] { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; overflow-x: auto; }
+  .tabs [role="tab"] { font: 600 .95rem var(--sans); color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: .6rem .9rem; margin-bottom: -1px; cursor: pointer; white-space: nowrap; }
+  .tabs [role="tab"]:focus-visible { outline-offset: -3px; }
+  .tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .panel { margin-bottom: 2rem; }
+  .panel h3 { font-size: 1.25rem; margin-bottom: .75rem; }
+  .js .panel h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .panel p { color: var(--muted); margin: .25rem 0 0; max-width: 44rem; }
+  .flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .6rem 1.5rem; margin: 1.5rem 0 0; padding: 1.25rem 0 0; border-top: 1px dashed var(--line); font-size: .95rem; }
+  .flags div { display: flex; gap: .6rem; align-items: baseline; }
+  .flags dt { flex: none; }
+  .flags dd { margin: 0; color: var(--muted); }
+
+  /* Steps */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; counter-reset: step; }
+  .steps li { counter-increment: step; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.4rem 1.25rem; }
+  .steps li::before { content: counter(step, decimal-leading-zero); display: block; font: italic 600 1.9rem/1 var(--serif); color: var(--accent); margin-bottom: .8rem; }
+  .steps h3 { font-size: 1.2rem; margin-bottom: .45rem; }
+  .steps p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+  /* Install + send */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; }
+  .two > div { min-width: 0; }
+  .two .cmd pre { white-space: pre-wrap; overflow-wrap: break-word; }
+  .two h3 { font-size: 1.3rem; margin-bottom: .75rem; }
+  .two p { color: var(--muted); margin: 0 0 .9rem; }
+  .notes { margin: 1rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .95rem; }
+  .notes li { margin-bottom: .45rem; }
+  .notes strong { color: var(--ink); font-weight: 600; }
+
+  footer { border-top: 1px solid var(--line); padding: 2rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  footer ul { display: flex; gap: .4rem 1.2rem; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+
+  /* Illustration colours follow the theme variables */
+  .i-card { fill: var(--card); stroke: var(--line); }
+  .i-noise { fill: var(--noise); }
+  .i-ad { fill: none; stroke: var(--accent); stroke-dasharray: 4 3; opacity: .7; }
+  .i-device { fill: var(--device); }
+  .i-screen { fill: var(--screen); }
+  .i-text { fill: var(--ink); opacity: .78; }
+  .i-soft { fill: var(--muted); opacity: .45; }
+  .i-frame { fill: var(--muted); opacity: .2; }
+  .i-accent { fill: var(--accent); }
+  .i-flow { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 2 7; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; gap: 2.25rem; padding-top: 3rem; }
+    .hero-art { max-width: 30rem; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .two { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .steps { grid-template-columns: 1fr; }
+    nav ul { gap: .25rem .85rem; font-size: .9rem; }
+    .cmd pre { font-size: .82rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .tabs [role="tab"] { padding: .6rem .55rem; font-size: .9rem; }
+  }
+  @media print {
+    .tabs [role="tablist"], .copy, .skip { display: none !important; }
+    .panel[hidden] { display: block !important; }
+    .js .panel h3 { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+    .cmd pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="article-to-kindle home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="22" height="28" rx="4" class="i-device"/><rect x="8" y="5" width="16" height="19" rx="1" class="i-screen"/><rect x="11" y="9" width="10" height="2" class="i-accent"/><rect x="11" y="13" width="10" height="1.6" class="i-text"/><rect x="11" y="16.5" width="7" height="1.6" class="i-text"/></svg>
+      article-to-kindle
+    </a>
+    <nav aria-label="Primary">
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#send">Send to Kindle</a></li>
+        <li><a class="pill" href="https://github.com/deven367/article-to-kindle">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero" id="top">
+    <div>
+      <p class="eyebrow">Command-line tool · v0.2.0</p>
+      <h1>Read the web like a <em>book</em>.</h1>
+      <p class="lede">article-to-kindle turns live web pages and archive.today snapshots into clean EPUB 3 files with images, a cover, and a table of contents. It strips toolbars, ads, and paywall boxes, then can email the finished file to your Kindle.</p>
+      <div class="cmd">
+        <pre><code><span class="p">$ </span>uv tool install article-to-kindle</code></pre>
+        <button class="copy" type="button" hidden>Copy</button>
+      </div>
+      <div class="ctas">
+        <a class="btn" href="#usage">See examples</a>
+        <a href="https://github.com/deven367/article-to-kindle">View source</a>
+        <a href="https://pypi.org/project/article-to-kindle/">PyPI</a>
+      </div>
+    </div>
+
+    <div class="hero-art">
+      <svg viewBox="0 0 480 330" role="img" aria-labelledby="art-title">
+        <title id="art-title">A cluttered web page with ads and a toolbar flows into an e-reader showing a tidy typeset article with an image.</title>
+        <!-- Noisy page -->
+        <g transform="rotate(-3 110 175)">
+          <rect x="14" y="52" width="196" height="240" rx="10" class="i-card" stroke-width="1.5"/>
+          <rect x="14" y="52" width="196" height="24" rx="10" class="i-noise"/>
+          <rect x="14" y="66" width="196" height="10" class="i-noise"/>
+          <circle cx="28" cy="64" r="3" class="i-soft"/><circle cx="38" cy="64" r="3" class="i-soft"/><circle cx="48" cy="64" r="3" class="i-soft"/>
+          <rect x="62" y="59" width="132" height="10" rx="5" class="i-card"/>
+          <rect x="28" y="88" width="168" height="18" rx="3" class="i-noise"/>
+          <rect x="28" y="116" width="100" height="8" rx="2" class="i-soft"/>
+          <rect x="28" y="130" width="96" height="5" rx="2" class="i-soft"/>
+          <rect x="28" y="141" width="100" height="5" rx="2" class="i-soft"/>
+          <rect x="28" y="152" width="84" height="5" rx="2" class="i-soft"/>
+          <rect x="140" y="114" width="56" height="74" rx="3" class="i-ad" stroke-width="1.5"/>
+          <text x="168" y="155" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" class="i-accent">AD</text>
+          <rect x="28" y="166" width="100" height="44" rx="3" class="i-noise"/>
+          <rect x="28" y="218" width="100" height="5" rx="2" class="i-soft"/>
+          <rect x="28" y="229" width="92" height="5" rx="2" class="i-soft"/>
+          <rect x="140" y="198" width="56" height="36" rx="3" class="i-ad" stroke-width="1.5"/>
+          <rect x="28" y="246" width="168" height="32" rx="4" class="i-noise"/>
+          <rect x="44" y="258" width="88" height="8" rx="4" class="i-card"/>
+          <rect x="146" y="256" width="38" height="12" rx="6" class="i-accent" opacity=".8"/>
+        </g>
+        <!-- Flow -->
+        <path d="M218 150 C 245 130, 262 170, 292 150" class="i-flow"/>
+        <path d="M218 190 C 245 210, 262 170, 292 190" class="i-flow"/>
+        <path d="M284 143 l9 7 -9 7" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- E-reader -->
+        <rect x="300" y="18" width="166" height="296" rx="20" class="i-device"/>
+        <rect x="314" y="34" width="138" height="250" rx="3" class="i-screen"/>
+        <rect x="330" y="54" width="44" height="4" rx="2" class="i-accent"/>
+        <rect x="330" y="66" width="104" height="9" rx="2" class="i-text"/>
+        <rect x="330" y="80" width="72" height="9" rx="2" class="i-text"/>
+        <rect x="330" y="101" width="106" height="4" rx="2" class="i-soft"/>
+        <rect x="330" y="111" width="106" height="4" rx="2" class="i-soft"/>
+        <rect x="330" y="121" width="98" height="4" rx="2" class="i-soft"/>
+        <rect x="330" y="138" width="106" height="58" rx="2" class="i-frame"/>
+        <path d="M336 190 l22 -24 16 16 12 -10 26 18 z" class="i-soft"/>
+        <circle cx="414" cy="154" r="6" class="i-soft"/>
+        <rect x="330" y="206" width="106" height="4" rx="2" class="i-soft"/>
+        <rect x="330" y="216" width="106" height="4" rx="2" class="i-soft"/>
+        <rect x="330" y="226" width="102" height="4" rx="2" class="i-soft"/>
+        <rect x="330" y="236" width="106" height="4" rx="2" class="i-soft"/>
+        <rect x="330" y="246" width="64" height="4" rx="2" class="i-soft"/>
+        <rect x="376" y="268" width="14" height="3" rx="1.5" class="i-soft"/>
+        <rect x="370" y="294" width="26" height="4" rx="2" fill="var(--paper)" opacity=".25"/>
+      </svg>
+    </div>
+  </div>
+
+  <section class="block" id="usage" aria-labelledby="usage-title">
+    <div class="wrap">
+      <h2 id="usage-title">One command per article</h2>
+      <p class="sub">Pass a URL and get an <code>.epub</code> named after the article's title in the current directory.</p>
+      <div class="tabs">
+        <div role="tablist" aria-label="Usage examples" hidden>
+          <button role="tab" type="button" id="tab-live" aria-controls="panel-live">Live article</button>
+          <button role="tab" type="button" id="tab-archive" aria-controls="panel-archive">archive.today</button>
+          <button role="tab" type="button" id="tab-send" aria-controls="panel-send">Send to Kindle</button>
+        </div>
+
+        <div class="panel" id="panel-live">
+          <h3>Live article</h3>
+          <div class="cmd">
+            <pre><code><span class="p">$ </span>article-to-kindle convert https://www.iana.org/help/example-domains</code></pre>
+            <button class="copy" type="button" hidden>Copy</button>
+          </div>
+          <p>Fetches the page as the site serves it (following redirects), extracts the article, embeds its images, and writes an EPUB. Pages that only render with JavaScript may yield little readable text.</p>
+        </div>
+
+        <div class="panel" id="panel-archive">
+          <h3>archive.today</h3>
+          <div class="cmd">
+            <pre><code><span class="p">$ </span>article-to-kindle convert https://archive.is/Pxjvq
+<span class="p">$ </span>article-to-kindle convert https://archive.ph/AbCdE --browser</code></pre>
+            <button class="copy" type="button" hidden>Copy</button>
+          </div>
+          <p>Snapshots use a cookie-primed session with gentle pacing. If archive.today throws a CAPTCHA, <code>--browser</code> opens a visible Chromium window; solve it once and later runs reuse the saved clearance. A block exits with code <code>2</code>.</p>
+        </div>
+
+        <div class="panel" id="panel-send">
+          <h3>Send to Kindle</h3>
+          <div class="cmd">
+            <pre><code><span class="p">$ </span>article-to-kindle convert https://archive.ph/Pxjvq --send</code></pre>
+            <button class="copy" type="button" hidden>Copy</button>
+          </div>
+          <p>Converts, saves the EPUB locally, then emails it to your <code>@kindle.com</code> address over SMTP. If sending fails, it exits <code>1</code> and keeps the file. <a href="#send">Set it up below.</a></p>
+        </div>
+      </div>
+
+      <dl class="flags" aria-label="Useful flags">
+        <div><dt><code>-o, --output</code></dt><dd>output <code>.epub</code> path</dd></div>
+        <div><dt><code>--title</code></dt><dd>override the document title</dd></div>
+        <div><dt><code>--no-images</code></dt><dd>skip image download</dd></div>
+        <div><dt><code>--max-images</code></dt><dd>cap downloads (default 150)</dd></div>
+        <div><dt><code>--file</code></dt><dd>build from a local HTML file</dd></div>
+        <div><dt><code>--verbose</code></dt><dd>per-image progress on stderr</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="block" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 id="how-title">How it works</h2>
+      <p class="sub">Four small stages, from a messy page to a file your Kindle can read.</p>
+      <ol class="steps">
+        <li>
+          <h3>Fetch</h3>
+          <p>Live URLs follow redirects. Snapshots use a cookie-primed <code>archive.ph</code> session with retry backoff, CAPTCHA detection, and optional <code>--browser</code> clearance.</p>
+        </li>
+        <li>
+          <h3>Extract</h3>
+          <p>Strips the archive toolbar, ads, navigation, and paywall boxes. Keeps headings, lists, tables, quotes, code, and images.</p>
+        </li>
+        <li>
+          <h3>Images</h3>
+          <p>Downloads images, removes duplicate content, converts WebP and GIF to Kindle-friendly JPEG or PNG, and skips small icons and logos.</p>
+        </li>
+        <li>
+          <h3>EPUB 3</h3>
+          <p>Builds a cover, a chapter, and an h2/h3 table of contents (NCX + nav) with a local stylesheet. Send to Kindle converts the EPUB for your device.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <h2 id="install-title">Install &amp; deliver</h2>
+      <p class="sub">Requires Python 3.13+. Installing with <a href="https://docs.astral.sh/uv/">uv</a> keeps the CLI in its own isolated environment.</p>
+      <div class="two">
+        <div>
+          <h3>Install</h3>
+          <div class="cmd">
+            <pre><code><span class="p">$ </span>uv tool install article-to-kindle</code></pre>
+            <button class="copy" type="button" hidden>Copy</button>
+          </div>
+          <p>For archive.today CAPTCHAs, add the optional browser extra and its Chromium build:</p>
+          <div class="cmd">
+            <pre><code><span class="p">$ </span>uv tool install 'article-to-kindle[browser]'
+<span class="p">$ </span>uvx --from 'article-to-kindle[browser]' playwright install chromium</code></pre>
+            <button class="copy" type="button" hidden>Copy</button>
+          </div>
+        </div>
+        <div id="send">
+          <h3>Send to Kindle</h3>
+          <p><code>--send</code> is opt-in and uses SMTP with TLS and no extra dependencies. Export these variables or put them in a <code>.env</code> file where you run the CLI:</p>
+          <div class="cmd">
+            <pre><code>AK_SMTP_USER=you@gmail.com
+AK_SMTP_PASSWORD=your-app-password
+AK_KINDLE_EMAIL=you@kindle.com
+<span class="c"># optional</span>
+AK_SMTP_HOST=smtp.gmail.com
+AK_SMTP_PORT=587</code></pre>
+            <button class="copy" type="button" hidden>Copy</button>
+          </div>
+          <ul class="notes">
+            <li><strong>Whitelist the sender</strong> in Amazon's Personal Document Settings, or Amazon silently drops the email.</li>
+            <li><strong>Local first:</strong> the EPUB is always saved before sending, and missing variables are reported before any conversion starts.</li>
+            <li><strong>50 MB cap:</strong> larger files are refused before sending.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>article-to-kindle v0.2.0 · Python 3.13+</span>
+    <ul>
+      <li><a href="https://github.com/deven367/article-to-kindle">GitHub</a></li>
+      <li><a href="https://pypi.org/project/article-to-kindle/">PyPI</a></li>
+      <li><a href="https://github.com/deven367/article-to-kindle/blob/main/LICENSE">License</a></li>
+    </ul>
+  </div>
+</footer>
+
+<div class="sr-only" aria-live="polite" id="copy-status"></div>
+
+<script>
+(function () {
+  document.documentElement.classList.add("js");
+  var status = document.getElementById("copy-status");
+
+  // Copy buttons: copy the command text without the "$ " prompts.
+  document.querySelectorAll(".cmd").forEach(function (block) {
+    var btn = block.querySelector(".copy");
+    if (!btn || !navigator.clipboard || typeof navigator.clipboard.writeText !== "function") return;
+    var timer;
+    btn.hidden = false;
+    btn.setAttribute("aria-label", "Copy to clipboard");
+    btn.addEventListener("click", function () {
+      var code = block.querySelector("code").cloneNode(true);
+      code.querySelectorAll(".p").forEach(function (p) { p.remove(); });
+      navigator.clipboard.writeText(code.textContent.trim()).then(function () {
+        clearTimeout(timer);
+        btn.textContent = "Copied";
+        status.textContent = "Copied to clipboard";
+        timer = setTimeout(function () { btn.textContent = "Copy"; status.textContent = ""; }, 1800);
+      }, function () {
+        clearTimeout(timer);
+        btn.textContent = "Copy failed";
+        status.textContent = "Copy failed; select the text manually";
+        timer = setTimeout(function () { btn.textContent = "Copy"; status.textContent = ""; }, 2200);
+      });
+    });
+  });
+
+  // Tabs: without JS all panels stay visible; with JS they become a tablist.
+  var list = document.querySelector('.tabs [role="tablist"]');
+  if (!list) return;
+  var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+  tabs.forEach(function (tab) {
+    var panel = document.getElementById(tab.getAttribute("aria-controls"));
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    panel.tabIndex = 0;
+  });
+  function select(i, focus) {
+    tabs.forEach(function (tab, j) {
+      var on = i === j;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener("click", function () { select(i, false); });
+    tab.addEventListener("keydown", function (e) {
+      var n = tabs.length, k = e.key;
+      var next = k === "ArrowRight" ? (i + 1) % n : k === "ArrowLeft" ? (i - 1 + n) % n
+        : k === "Home" ? 0 : k === "End" ? n - 1 : -1;
+      if (next >= 0) { e.preventDefault(); select(next, true); }
+    });
+  });
+  list.hidden = false;
+  select(0, false);
+})();
+</script>
+</body>
+</html>
