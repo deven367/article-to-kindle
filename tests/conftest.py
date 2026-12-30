@@ -15,11 +15,6 @@ def snapshot_html() -> str:
 
 
 @pytest.fixture
-def snapshot_dir() -> Path:
-    return REPO / "Pxjvq_files"
-
-
-@pytest.fixture
 def cache_dir(tmp_path: Path) -> Path:
     return tmp_path / "cache"
 

@@ -8,15 +8,12 @@ from lxml import etree
 from article_to_kindle.pipeline import NoContentError, convert_html
 
 
-def test_convert_real_snapshot_end_to_end(
-    tmp_path, snapshot_html, snapshot_dir, cache_dir
-):
+def test_convert_real_snapshot_end_to_end(tmp_path, snapshot_html, cache_dir):
     out = convert_html(
         snapshot_html,
         source_url="https://caravanmagazine.in/politics/manmohan-singh-cannot-ignore-congress",
         out_path=tmp_path / "out.epub",
         cache_dir=cache_dir,
-        local_base=snapshot_dir,
     )
     assert out.exists() and out.stat().st_size > 10_000
 

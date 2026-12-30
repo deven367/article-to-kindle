@@ -29,7 +29,7 @@ src/article_to_kindle/
   send.py                --send via stdlib SMTP (.env/env loading, 50 MB check)
 src/archive_kindle_cli/  Pre-0.2.0 import compatibility shim
 tests/                   Hermetic pytest suite (local mock HTTP servers + Pxjvq.html fixture)
-Pxjvq.html, Pxjvq_files/ Committed browser-saved archive.today snapshot fixture for tests/test_pipeline.py
+Pxjvq.html               Committed browser-saved archive.today snapshot fixture for tests/test_pipeline.py
 docs/index.html          Static landing page (GitHub Pages)
 .github/workflows/       ci.yml (pytest + >=75% cov), publish.yml (PyPI trusted publisher)
 ```
